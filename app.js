@@ -3,8 +3,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   onAuthStateChanged,
-  signOut,
-  deleteUser
+  signOut
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
   doc,
@@ -21,55 +20,6 @@ import {
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-
-function fileToCompressedDataUrl(file, maxSize = 220, quality = 0.78) {
-  return new Promise((resolve, reject) => {
-    if (!file || !file.type.startsWith("image/")) {
-      return reject(new Error("Please choose a valid image file (PNG, JPG, WebP)."));
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const dataUrl = canvas.toDataURL("image/jpeg", quality);
-        if (dataUrl.length > 450000) {
-          return reject(new Error("Image is still too large after compression. Try a smaller image."));
-        }
-        resolve(dataUrl);
-      };
-      img.onerror = () => reject(new Error("Could not load selected image."));
-      img.src = reader.result;
-    };
-    reader.onerror = () => reject(new Error("Failed to read image file."));
-    reader.readAsDataURL(file);
-  });
-}
-
-function buildTrustBadgeHTML(trustName, logoUrl = "") {
-  const safeName = (trustName || "Trust").replace(/"/g, "&quot;");
-  return `
-    <div class="flex items-center gap-2 min-w-0">
-      ${
-        logoUrl
-          ? `<img src="${logoUrl}" alt="${safeName} logo" class="w-7 h-7 rounded-lg object-cover border border-slate-200 bg-white shrink-0" />`
-          : `<span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 text-xs font-extrabold">${safeName.charAt(0).toUpperCase()}</span>`
-      }
-      <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg truncate">
-        ${trustName}
-      </span>
-    </div>
-  `;
-}
 
 function buildProgressBarHTML(needed, fulfilled, pledged = 0) {
   const safeNeeded = Math.max(1, Number(needed) || 1);
@@ -107,31 +57,9 @@ function buildProgressBarHTML(needed, fulfilled, pledged = 0) {
   `;
 }
 
-// ==========================================
-// INDEX PAGE: TABS, LOGO UPLOAD, LOGIN & SIGNUP
-// ==========================================
+// 1. Tab Switching on Index Page
 const loginTab = document.getElementById("loginTab");
 const signupTab = document.getElementById("signupTab");
-const signupRoleSelect = document.getElementById("signupRole");
-const signupLogoBox = document.getElementById("signupLogoBox");
-
-let pendingSignupLogo = "";
-let pendingLoginLogo = "";
-
-const syncSignupLogoBoxVisibility = () => {
-  if (!signupLogoBox || !signupRoleSelect) return;
-  if (signupRoleSelect.value === "trust") {
-    signupLogoBox.classList.remove("hidden");
-  } else {
-    signupLogoBox.classList.add("hidden");
-  }
-};
-
-if (signupRoleSelect) {
-  signupRoleSelect.onchange = syncSignupLogoBoxVisibility;
-  syncSignupLogoBoxVisibility();
-}
-
 if (loginTab && signupTab) {
   loginTab.onclick = () => {
     document.getElementById("loginForm").classList.remove("hidden");
@@ -144,54 +72,10 @@ if (loginTab && signupTab) {
     document.getElementById("loginForm").classList.add("hidden");
     signupTab.className = "w-1/2 py-2 text-sm font-bold rounded-lg bg-white text-emerald-700 shadow-sm transition";
     loginTab.className = "w-1/2 py-2 text-sm font-bold rounded-lg text-slate-600 hover:text-slate-900 transition";
-    syncSignupLogoBoxVisibility();
   };
 }
 
-const signupLogoInput = document.getElementById("signupLogoInput");
-if (signupLogoInput) {
-  signupLogoInput.onchange = async (e) => {
-    const file = e.target.files?.[0];
-    const preview = document.getElementById("signupLogoPreview");
-    const status = document.getElementById("signupLogoStatus");
-    if (!file) return;
-    try {
-      pendingSignupLogo = await fileToCompressedDataUrl(file);
-      if (preview) {
-        preview.src = pendingSignupLogo;
-        preview.classList.remove("hidden");
-      }
-      if (status) status.textContent = "Logo ready";
-    } catch (err) {
-      pendingSignupLogo = "";
-      if (preview) preview.classList.add("hidden");
-      alert(err.message);
-    }
-  };
-}
-
-const loginLogoInput = document.getElementById("loginLogoInput");
-if (loginLogoInput) {
-  loginLogoInput.onchange = async (e) => {
-    const file = e.target.files?.[0];
-    const preview = document.getElementById("loginLogoPreview");
-    const status = document.getElementById("loginLogoStatus");
-    if (!file) return;
-    try {
-      pendingLoginLogo = await fileToCompressedDataUrl(file);
-      if (preview) {
-        preview.src = pendingLoginLogo;
-        preview.classList.remove("hidden");
-      }
-      if (status) status.textContent = "Will update on login";
-    } catch (err) {
-      pendingLoginLogo = "";
-      if (preview) preview.classList.add("hidden");
-      alert(err.message);
-    }
-  };
-}
-
+// 2. Sign Up
 const signupForm = document.getElementById("signupForm");
 if (signupForm) {
   signupForm.onsubmit = async (e) => {
@@ -203,12 +87,7 @@ if (signupForm) {
       const role = document.getElementById("signupRole").value;
 
       const cred = await createUserWithEmailAndPassword(auth, email, password);
-      const profilePayload = { name, email, role };
-      if (role === "trust" && pendingSignupLogo) {
-        profilePayload.logoUrl = pendingSignupLogo;
-      }
-
-      await setDoc(doc(db, "users", cred.user.uid), profilePayload);
+      await setDoc(doc(db, "users", cred.user.uid), { name, email, role });
       window.location.href = role === "trust" ? "trust-dashboard.html" : "donor-dashboard.html";
     } catch (err) {
       alert(err.message);
@@ -216,6 +95,7 @@ if (signupForm) {
   };
 }
 
+// 3. Login
 const loginForm = document.getElementById("loginForm");
 if (loginForm) {
   loginForm.onsubmit = async (e) => {
@@ -225,19 +105,8 @@ if (loginForm) {
       const password = document.getElementById("loginPassword").value;
 
       const cred = await signInWithEmailAndPassword(auth, email, password);
-      const userRef = doc(db, "users", cred.user.uid);
-      const userSnap = await getDoc(userRef);
-      const existingData = userSnap.exists() ? userSnap.data() : {};
-      const role = existingData.role || "donor";
-
-      if (pendingLoginLogo) {
-        await setDoc(userRef, { logoUrl: pendingLoginLogo }, { merge: true });
-        const ownReqs = await getDocs(query(collection(db, "requirements"), where("trustId", "==", cred.user.uid)));
-        await Promise.allSettled(
-          ownReqs.docs.map((reqDoc) => updateDoc(doc(db, "requirements", reqDoc.id), { trustLogo: pendingLoginLogo }))
-        );
-      }
-
+      const userSnap = await getDoc(doc(db, "users", cred.user.uid));
+      const role = userSnap.data().role;
       window.location.href = role === "trust" ? "trust-dashboard.html" : "donor-dashboard.html";
     } catch (err) {
       alert(err.message);
@@ -245,17 +114,16 @@ if (loginForm) {
   };
 }
 
-const handleLogout = async () => {
-  await signOut(auth);
-  window.location.href = "index.html";
-};
-
+// 4. Logout
 const logoutBtn = document.getElementById("logoutBtn");
-if (logoutBtn) logoutBtn.onclick = handleLogout;
+if (logoutBtn) {
+  logoutBtn.onclick = async () => {
+    await signOut(auth);
+    window.location.href = "index.html";
+  };
+}
 
-// ==========================================
-// AUTH STATE, SLIDING DRAWER & DASHBOARDS
-// ==========================================
+// 5. Auth State & Dashboards
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
     if (!window.location.pathname.endsWith("index.html") && window.location.pathname !== "/") {
@@ -264,141 +132,10 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
 
-  const userRef = doc(db, "users", user.uid);
-  const userSnap = await getDoc(userRef);
-  const userData = userSnap.exists()
-    ? userSnap.data()
-    : { name: user.email || "User", email: user.email || "", role: "donor" };
-
+  const userSnap = await getDoc(doc(db, "users", user.uid));
+  const userData = userSnap.data();
   const welcomeEl = document.getElementById("welcomeUser");
   if (welcomeEl) welcomeEl.textContent = `Hi, ${userData.name}`;
-
-  const navLogo = document.getElementById("navTrustLogo");
-  const navBadge = document.getElementById("navDefaultBadge");
-  const applyNavbarLogo = (logoUrl) => {
-    if (!logoUrl || !navLogo) return;
-    navLogo.src = logoUrl;
-    navLogo.classList.remove("hidden");
-    if (navBadge) navBadge.classList.add("hidden");
-  };
-  applyNavbarLogo(userData.logoUrl);
-
-  // Left-to-Right Sliding Account Drawer Setup
-  const openDrawerBtn = document.getElementById("openDrawerBtn");
-  const closeDrawerBtn = document.getElementById("closeDrawerBtn");
-  const drawerBackdrop = document.getElementById("drawerBackdrop");
-  const accountDrawer = document.getElementById("accountDrawer");
-  const drawerLogoutBtn = document.getElementById("drawerLogoutBtn");
-  const deleteAccountBtn = document.getElementById("deleteAccountBtn");
-  const drawerLogoTrigger = document.getElementById("drawerLogoTrigger");
-  const drawerLogoInput = document.getElementById("drawerLogoInput");
-
-  const populateDrawer = () => {
-    const nameEl = document.getElementById("drawerUserName");
-    const emailEl = document.getElementById("drawerUserEmail");
-    const roleEl = document.getElementById("drawerUserRole");
-    const avatarImg = document.getElementById("drawerAvatarImg");
-    const avatarFallback = document.getElementById("drawerAvatarFallback");
-
-    if (nameEl) nameEl.textContent = userData.name || "User";
-    if (emailEl) emailEl.textContent = userData.email || user.email || "";
-    if (roleEl) {
-      roleEl.textContent = (userData.role || "donor").toUpperCase();
-    }
-
-    if (userData.logoUrl && avatarImg) {
-      avatarImg.src = userData.logoUrl;
-      avatarImg.classList.remove("hidden");
-      if (avatarFallback) avatarFallback.classList.add("hidden");
-    } else if (avatarImg && avatarFallback) {
-      avatarImg.classList.add("hidden");
-      avatarFallback.classList.remove("hidden");
-    }
-  };
-
-  const openDrawer = () => {
-    populateDrawer();
-    if (drawerBackdrop) drawerBackdrop.classList.remove("hidden");
-    if (accountDrawer) accountDrawer.classList.remove("-translate-x-full");
-  };
-
-  const closeDrawer = () => {
-    if (accountDrawer) accountDrawer.classList.add("-translate-x-full");
-    if (drawerBackdrop) drawerBackdrop.classList.add("hidden");
-  };
-
-  if (openDrawerBtn) openDrawerBtn.onclick = openDrawer;
-  if (closeDrawerBtn) closeDrawerBtn.onclick = closeDrawer;
-  if (drawerBackdrop) drawerBackdrop.onclick = closeDrawer;
-  if (drawerLogoutBtn) drawerLogoutBtn.onclick = handleLogout;
-
-  // Clicking the logo right next to name opens the file picker
-  if (drawerLogoTrigger && drawerLogoInput) {
-    drawerLogoTrigger.onclick = () => drawerLogoInput.click();
-  }
-
-  // Update logo & sync across trust's requirements immediately
-  if (drawerLogoInput) {
-    drawerLogoInput.onchange = async (e) => {
-      const file = e.target.files?.[0];
-      const msgEl = document.getElementById("drawerLogoMsg");
-      if (!file) return;
-      try {
-        const compressed = await fileToCompressedDataUrl(file);
-        await setDoc(userRef, { logoUrl: compressed }, { merge: true });
-        userData.logoUrl = compressed;
-
-        const ownReqs = await getDocs(
-          query(collection(db, "requirements"), where("trustId", "==", user.uid))
-        );
-        await Promise.allSettled(
-          ownReqs.docs.map((reqDoc) =>
-            updateDoc(doc(db, "requirements", reqDoc.id), { trustLogo: compressed })
-          )
-        );
-
-        populateDrawer();
-        applyNavbarLogo(compressed);
-        if (msgEl) {
-          msgEl.textContent = "Logo updated!";
-          msgEl.className = "text-[11px] font-semibold text-emerald-600 truncate";
-        }
-      } catch (err) {
-        alert(err.message);
-      }
-    };
-  }
-
-  if (deleteAccountBtn) {
-    deleteAccountBtn.onclick = async () => {
-      const confirmed = confirm(
-        "Permanently delete your DONATE account and profile data? This cannot be undone."
-      );
-      if (!confirmed) return;
-
-      deleteAccountBtn.disabled = true;
-      try {
-        if (userData.role === "trust") {
-          const reqSnap = await getDocs(query(collection(db, "requirements"), where("trustId", "==", user.uid)));
-          await Promise.allSettled(reqSnap.docs.map((d) => deleteDoc(doc(db, "requirements", d.id))));
-
-          const donSnap = await getDocs(query(collection(db, "donations"), where("trustId", "==", user.uid)));
-          await Promise.allSettled(donSnap.docs.map((d) => deleteDoc(doc(db, "donations", d.id))));
-        }
-
-        await deleteDoc(userRef).catch(() => {});
-        await deleteUser(user);
-        window.location.href = "index.html";
-      } catch (err) {
-        if (err.code === "auth/requires-recent-login") {
-          alert("For security, please log out, log back in, and then click Delete Account again.");
-        } else {
-          alert(err.message);
-        }
-        deleteAccountBtn.disabled = false;
-      }
-    };
-  }
 
   // ==========================================
   // TRUST PORTAL LOGIC
@@ -639,7 +376,6 @@ onAuthStateChanged(auth, async (user) => {
       await addDoc(collection(db, "requirements"), {
         trustId: user.uid,
         trustName: userData.name,
-        trustLogo: userData.logoUrl || "",
         itemName: document.getElementById("itemName").value.trim(),
         location: document.getElementById("itemLocation").value.trim(),
         quantityNeeded: Number(document.getElementById("itemQty").value),
@@ -650,7 +386,7 @@ onAuthStateChanged(auth, async (user) => {
       e.target.reset();
     };
 
-    // Listen to Trust's Own Requirements
+    // Listen to Trust's Own Requirements (with Edit & Safe Delete)
     const reqQ = query(collection(db, "requirements"), where("trustId", "==", user.uid));
     onSnapshot(reqQ, (snap) => {
       const container = document.getElementById("myRequirementsList");
@@ -665,7 +401,6 @@ onAuthStateChanged(auth, async (user) => {
       snap.forEach((d) => {
         const reqId = d.id;
         const item = d.data();
-        const activeLogo = item.trustLogo || userData.logoUrl || "";
         const safeFulfilled = Math.min(item.quantityNeeded, Math.max(0, Number(item.quantityFulfilled) || 0));
         const safePledged = Math.max(0, Number(item.quantityPledged) || 0);
         const isComplete = safeFulfilled >= item.quantityNeeded;
@@ -675,12 +410,11 @@ onAuthStateChanged(auth, async (user) => {
         card.className = "p-4 border border-slate-200 rounded-xl bg-white shadow-sm space-y-3";
         card.innerHTML = `
           <div class="flex justify-between items-start gap-2">
-            <div class="space-y-1.5 min-w-0">
-              ${buildTrustBadgeHTML(item.trustName || userData.name, activeLogo)}
+            <div>
               <p class="font-bold text-slate-900">${item.itemName}</p>
               <p class="text-xs text-slate-500">${item.location || ""}</p>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center gap-1.5">
               <span class="text-xs font-bold px-2.5 py-1 rounded-full ${
                 isComplete ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"
               }">
@@ -750,8 +484,7 @@ onAuthStateChanged(auth, async (user) => {
               location: newLoc,
               quantityNeeded: newQty,
               quantityFulfilled: safeFulfilled,
-              quantityPledged: safePledged,
-              trustLogo: userData.logoUrl || item.trustLogo || ""
+              quantityPledged: safePledged
             });
             editPanel.classList.add("hidden");
           } catch (err) {
@@ -981,6 +714,7 @@ onAuthStateChanged(auth, async (user) => {
         const fulfilled = Math.min(needed, Math.max(0, Number(item.quantityFulfilled) || 0));
         const remaining = Math.max(0, needed - fulfilled);
 
+        // Hide fulfilled requirements from the donor portal
         if (remaining <= 0) return;
 
         const searchable = `${item.itemName} ${item.trustName} ${item.location || ""}`.toLowerCase();
@@ -994,8 +728,10 @@ onAuthStateChanged(auth, async (user) => {
         card.innerHTML = `
           <div class="space-y-3">
             <div class="flex items-center justify-between gap-2">
-              ${buildTrustBadgeHTML(item.trustName, item.trustLogo || "")}
-              ${item.location ? `<span class="text-xs text-slate-500 font-medium shrink-0">${item.location}</span>` : ""}
+              <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                ${item.trustName}
+              </span>
+              ${item.location ? `<span class="text-xs text-slate-500 font-medium">${item.location}</span>` : ""}
             </div>
 
             <h3 class="text-xl font-bold text-slate-900">${item.itemName}</h3>
@@ -1094,7 +830,7 @@ onAuthStateChanged(auth, async (user) => {
 
     if (searchInput) searchInput.oninput = renderRequirements;
 
-    // Listen to Donor's Own Pledges
+    // Listen to Donor's Own Pledges (Pending on main list; Approved/Rejected in toggleable history)
     const myDonQ = query(collection(db, "donations"), where("donorId", "==", user.uid));
     onSnapshot(myDonQ, (snap) => {
       const pendingContainer = document.getElementById("myPendingPledgesList");
