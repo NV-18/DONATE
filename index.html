@@ -3,60 +3,122 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DONATE — Direct Trust & Donor Fulfillment</title>
+  <title>DONATE — Direct Aid for Trusts & Homes</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex items-center justify-center p-4">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
-  <div class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-7 space-y-6">
-    <div class="text-center space-y-1">
-      <div class="inline-flex items-center justify-center bg-emerald-600 text-white p-2.5 rounded-xl mb-1">
-        <i data-lucide="heart-handshake" class="w-6 h-6"></i>
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 px-6 py-4">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-emerald-600 text-white p-2 rounded-lg">
+          <i data-lucide="heart-handshake" class="w-5 h-5"></i>
+        </div>
+        <span class="text-xl font-extrabold tracking-tight text-slate-900">DONATE</span>
       </div>
-      <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">DONATE</h1>
-      <p class="text-xs text-slate-500">Verified item pledges & direct trust fulfillment</p>
+      <span class="text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full">
+        Verified Direct Fulfillment
+      </span>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl mx-auto w-full px-6 py-12 grid lg:grid-cols-12 gap-12 items-center">
+    
+    <!-- Left Value Proposition -->
+    <div class="lg:col-span-7 space-y-6">
+      <h1 class="text-4xl sm:text-5xl font-extrabold text-slate-900 leading-tight">
+        Give exactly what orphanages & old age homes <span class="text-emerald-600">actually need.</span>
+      </h1>
+      <p class="text-lg text-slate-600 leading-relaxed max-w-xl">
+        Trusts list real-time item quantities. Donors pledge exact supplies and coordinate delivery directly—no middlemen, no wasted goods.
+      </p>
+
+      <div class="grid sm:grid-cols-3 gap-4 pt-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <i data-lucide="clipboard-list" class="w-5 h-5 text-emerald-600 mb-2"></i>
+          <h3 class="font-bold text-sm text-slate-900">Exact Quantities</h3>
+          <p class="text-xs text-slate-500 mt-1">See live remaining units needed by each home.</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600 mb-2"></i>
+          <h3 class="font-bold text-sm text-slate-900">Verified Delivery</h3>
+          <p class="text-xs text-slate-500 mt-1">Stock updates only after the trust confirms receipt.</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <i data-lucide="lock" class="w-5 h-5 text-emerald-600 mb-2"></i>
+          <h3 class="font-bold text-sm text-slate-900">Trust Privacy</h3>
+          <p class="text-xs text-slate-500 mt-1">Donor contact lists stay private to each trust.</p>
+        </div>
+      </div>
     </div>
 
-    <!-- Tabs -->
-    <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
-      <button type="button" id="loginTab"
-        class="w-1/2 py-2 text-sm font-bold rounded-lg bg-white text-emerald-700 shadow-sm transition">
-        Login
-      </button>
-      <button type="button" id="signupTab"
-        class="w-1/2 py-2 text-sm font-bold rounded-lg text-slate-600 hover:text-slate-900 transition">
-        Sign Up
-      </button>
+    <!-- Right Auth Box -->
+    <div class="lg:col-span-5 bg-white p-8 rounded-2xl shadow-lg border border-slate-200">
+      <div class="flex mb-6 bg-slate-100 p-1 rounded-xl">
+        <button id="loginTab" class="w-1/2 py-2 text-sm font-bold rounded-lg bg-white text-emerald-700 shadow-sm transition">
+          Login
+        </button>
+        <button id="signupTab" class="w-1/2 py-2 text-sm font-bold rounded-lg text-slate-600 hover:text-slate-900 transition">
+          Create Account
+        </button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Email Address</label>
+          <input type="email" id="loginEmail" placeholder="you@example.com" required
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <button type="submit"
+          class="w-full bg-emerald-600 text-white py-3 rounded-xl font-bold hover:bg-emerald-700 transition shadow-sm">
+          Sign In to Portal
+        </button>
+      </form>
+
+      <!-- Signup Form -->
+      <form id="signupForm" class="space-y-4 hidden">
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Account Type</label>
+          <select id="signupRole"
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl bg-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="donor">Donor (I want to donate items)</option>
+            <option value="trust">Trust / Orphanage / Old Age Home</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Full Name or Trust Name</label>
+          <input type="text" id="signupName" placeholder="e.g., Asha Old Age Home or Rahul K." required
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Email Address</label>
+          <input type="email" id="signupEmail" placeholder="you@example.com" required
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Password</label>
+          <input type="password" id="signupPassword" placeholder="Minimum 6 characters" required
+            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <button type="submit"
+          class="w-full bg-emerald-600 text-white py-3 rounded-xl font-bold hover:bg-emerald-700 transition shadow-sm">
+          Register Account
+        </button>
+      </form>
     </div>
 
-    <!-- Login Form -->
-    <form id="loginForm" class="space-y-4">
-      <div>
-        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Email</label>
-        <input type="email" id="loginEmail" required placeholder="you@example.com"
-          class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Password</label>
-        <input type="password" id="loginPassword" required placeholder="••••••••"
-          class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-      </div>
+  </main>
 
-      <button type="submit"
-        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-sm font-bold transition">
-        Sign In
-      </button>
-    </form>
-
-    <!-- Sign Up Form -->
-    <form id="signupForm" class="space-y-4 hidden">
-      <div>
-        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Full Name / Trust Name</label>
-        <input type="text" id="signupName" required placeholder="e.g., Hope Foundation Trust"
-          class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Email</label>
-        <input type="email" id="signupEmail" required placeholder="you@example.com"
-          class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl
+  <script>lucide.createIcons();</script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
