@@ -13,6 +13,7 @@ import {
   getDocs,
   addDoc,
   deleteDoc,
+  deleteField,
   collection,
   query,
   where,
@@ -108,7 +109,7 @@ function buildProgressBarHTML(needed, fulfilled, pledged = 0) {
 }
 
 // ==========================================
-// INDEX PAGE: TABS, LOGO UPLOAD, LOGIN & SIGNUP
+// INDEX PAGE: TABS, SIGNUP LOGO, LOGIN & SIGNUP
 // ==========================================
 const loginTab = document.getElementById("loginTab");
 const signupTab = document.getElementById("signupTab");
@@ -116,7 +117,6 @@ const signupRoleSelect = document.getElementById("signupRole");
 const signupLogoBox = document.getElementById("signupLogoBox");
 
 let pendingSignupLogo = "";
-let pendingLoginLogo = "";
 
 const syncSignupLogoBoxVisibility = () => {
   if (!signupLogoBox || !signupRoleSelect) return;
@@ -170,28 +170,6 @@ if (signupLogoInput) {
   };
 }
 
-const loginLogoInput = document.getElementById("loginLogoInput");
-if (loginLogoInput) {
-  loginLogoInput.onchange = async (e) => {
-    const file = e.target.files?.[0];
-    const preview = document.getElementById("loginLogoPreview");
-    const status = document.getElementById("loginLogoStatus");
-    if (!file) return;
-    try {
-      pendingLoginLogo = await fileToCompressedDataUrl(file);
-      if (preview) {
-        preview.src = pendingLoginLogo;
-        preview.classList.remove("hidden");
-      }
-      if (status) status.textContent = "Will update on login";
-    } catch (err) {
-      pendingLoginLogo = "";
-      if (preview) preview.classList.add("hidden");
-      alert(err.message);
-    }
-  };
-}
-
 const signupForm = document.getElementById("signupForm");
 if (signupForm) {
   signupForm.onsubmit = async (e) => {
@@ -229,14 +207,6 @@ if (loginForm) {
       const userSnap = await getDoc(userRef);
       const existingData = userSnap.exists() ? userSnap.data() : {};
       const role = existingData.role || "donor";
-
-      if (pendingLoginLogo) {
-        await setDoc(userRef, { logoUrl: pendingLoginLogo }, { merge: true });
-        const ownReqs = await getDocs(query(collection(db, "requirements"), where("trustId", "==", cred.user.uid)));
-        await Promise.allSettled(
-          ownReqs.docs.map((reqDoc) => updateDoc(doc(db, "requirements", reqDoc.id), { trustLogo: pendingLoginLogo }))
-        );
-      }
 
       window.location.href = role === "trust" ? "trust-dashboard.html" : "donor-dashboard.html";
     } catch (err) {
@@ -276,10 +246,16 @@ onAuthStateChanged(auth, async (user) => {
   const navLogo = document.getElementById("navTrustLogo");
   const navBadge = document.getElementById("navDefaultBadge");
   const applyNavbarLogo = (logoUrl) => {
-    if (!logoUrl || !navLogo) return;
-    navLogo.src = logoUrl;
-    navLogo.classList.remove("hidden");
-    if (navBadge) navBadge.classList.add("hidden");
+    if (!navLogo) return;
+    if (logoUrl) {
+      navLogo.src = logoUrl;
+      navLogo.classList.remove("hidden");
+      if (navBadge) navBadge.classList.add("hidden");
+    } else {
+      navLogo.src = "";
+      navLogo.classList.add("hidden");
+      if (navBadge) navBadge.classList.remove("hidden");
+    }
   };
   applyNavbarLogo(userData.logoUrl);
 
@@ -292,6 +268,9 @@ onAuthStateChanged(auth, async (user) => {
   const deleteAccountBtn = document.getElementById("deleteAccountBtn");
   const drawerLogoTrigger = document.getElementById("drawerLogoTrigger");
   const drawerLogoInput = document.getElementById("drawerLogoInput");
+  const logoChoicePanel = document.getElementById("logoChoicePanel");
+  const chooseUpdateLogoBtn = document.getElementById("chooseUpdateLogoBtn");
+  const chooseRemoveLogoBtn = document.getElementById("chooseRemoveLogoBtn");
 
   const populateDrawer = () => {
     const nameEl = document.getElementById("drawerUserName");
@@ -311,18 +290,29 @@ onAuthStateChanged(auth, async (user) => {
       avatarImg.classList.remove("hidden");
       if (avatarFallback) avatarFallback.classList.add("hidden");
     } else if (avatarImg && avatarFallback) {
+      avatarImg.src = "";
       avatarImg.classList.add("hidden");
       avatarFallback.classList.remove("hidden");
+    }
+
+    if (chooseRemoveLogoBtn) {
+      if (userData.logoUrl) {
+        chooseRemoveLogoBtn.classList.remove("hidden");
+      } else {
+        chooseRemoveLogoBtn.classList.add("hidden");
+      }
     }
   };
 
   const openDrawer = () => {
     populateDrawer();
+    if (logoChoicePanel) logoChoicePanel.classList.add("hidden");
     if (drawerBackdrop) drawerBackdrop.classList.remove("hidden");
     if (accountDrawer) accountDrawer.classList.remove("-translate-x-full");
   };
 
   const closeDrawer = () => {
+    if (logoChoicePanel) logoChoicePanel.classList.add("hidden");
     if (accountDrawer) accountDrawer.classList.add("-translate-x-full");
     if (drawerBackdrop) drawerBackdrop.classList.add("hidden");
   };
@@ -332,12 +322,56 @@ onAuthStateChanged(auth, async (user) => {
   if (drawerBackdrop) drawerBackdrop.onclick = closeDrawer;
   if (drawerLogoutBtn) drawerLogoutBtn.onclick = handleLogout;
 
-  // Clicking the logo right next to name opens the file picker
-  if (drawerLogoTrigger && drawerLogoInput) {
-    drawerLogoTrigger.onclick = () => drawerLogoInput.click();
+  // Clicking logo asks whether to Update Image or Remove Image
+  if (drawerLogoTrigger && logoChoicePanel && drawerLogoInput) {
+    drawerLogoTrigger.onclick = () => {
+      if (!userData.logoUrl) {
+        drawerLogoInput.click();
+        return;
+      }
+      logoChoicePanel.classList.toggle("hidden");
+    };
   }
 
-  // Update logo & sync across trust's requirements immediately
+  if (chooseUpdateLogoBtn && drawerLogoInput) {
+    chooseUpdateLogoBtn.onclick = () => {
+      drawerLogoInput.click();
+    };
+  }
+
+  if (chooseRemoveLogoBtn) {
+    chooseRemoveLogoBtn.onclick = async () => {
+      const msgEl = document.getElementById("drawerLogoMsg");
+      chooseRemoveLogoBtn.disabled = true;
+      try {
+        await updateDoc(userRef, { logoUrl: deleteField() });
+        userData.logoUrl = "";
+
+        const ownReqs = await getDocs(
+          query(collection(db, "requirements"), where("trustId", "==", user.uid))
+        );
+        await Promise.allSettled(
+          ownReqs.docs.map((reqDoc) =>
+            updateDoc(doc(db, "requirements", reqDoc.id), { trustLogo: "" })
+          )
+        );
+
+        if (drawerLogoInput) drawerLogoInput.value = "";
+        if (logoChoicePanel) logoChoicePanel.classList.add("hidden");
+        populateDrawer();
+        applyNavbarLogo("");
+        if (msgEl) {
+          msgEl.textContent = "Logo removed";
+          msgEl.className = "text-[11px] font-semibold text-rose-600 truncate";
+        }
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        chooseRemoveLogoBtn.disabled = false;
+      }
+    };
+  }
+
   if (drawerLogoInput) {
     drawerLogoInput.onchange = async (e) => {
       const file = e.target.files?.[0];
@@ -357,6 +391,7 @@ onAuthStateChanged(auth, async (user) => {
           )
         );
 
+        if (logoChoicePanel) logoChoicePanel.classList.add("hidden");
         populateDrawer();
         applyNavbarLogo(compressed);
         if (msgEl) {
@@ -665,7 +700,7 @@ onAuthStateChanged(auth, async (user) => {
       snap.forEach((d) => {
         const reqId = d.id;
         const item = d.data();
-        const activeLogo = item.trustLogo || userData.logoUrl || "";
+        const activeLogo = item.trustLogo !== undefined ? item.trustLogo : (userData.logoUrl || "");
         const safeFulfilled = Math.min(item.quantityNeeded, Math.max(0, Number(item.quantityFulfilled) || 0));
         const safePledged = Math.max(0, Number(item.quantityPledged) || 0);
         const isComplete = safeFulfilled >= item.quantityNeeded;
@@ -751,7 +786,7 @@ onAuthStateChanged(auth, async (user) => {
               quantityNeeded: newQty,
               quantityFulfilled: safeFulfilled,
               quantityPledged: safePledged,
-              trustLogo: userData.logoUrl || item.trustLogo || ""
+              trustLogo: userData.logoUrl || ""
             });
             editPanel.classList.add("hidden");
           } catch (err) {
