@@ -144,9 +144,28 @@ onAuthStateChanged(auth, async (user) => {
     if (userData.role !== "trust") window.location.href = "donor-dashboard.html";
 
     let trustDonationsCache = [];
+    let historyCount = 0;
     const downloadPdfBtn = document.getElementById("downloadPdfBtn");
+    const toggleHistoryBtn = document.getElementById("toggleTrustHistoryBtn");
+    const toggleHistoryLabel = document.getElementById("toggleTrustHistoryLabel");
+    const historySection = document.getElementById("trustHistorySection");
 
-      if (downloadPdfBtn) {
+    const updateTrustHistoryButtonText = () => {
+      if (!toggleHistoryLabel) return;
+      const isOpen = historySection && !historySection.classList.contains("hidden");
+      toggleHistoryLabel.textContent = isOpen
+        ? `Hide Approved & Rejected (${historyCount})`
+        : `Approved & Rejected (${historyCount})`;
+    };
+
+    if (toggleHistoryBtn && historySection) {
+      toggleHistoryBtn.onclick = () => {
+        historySection.classList.toggle("hidden");
+        updateTrustHistoryButtonText();
+      };
+    }
+
+    if (downloadPdfBtn) {
       downloadPdfBtn.onclick = () => {
         if (!trustDonationsCache.length) {
           return alert("No donation records available to export yet.");
@@ -175,7 +194,6 @@ onAuthStateChanged(auth, async (user) => {
           }
         });
 
-        // Top Banner
         docPdf.setFillColor(5, 150, 105);
         docPdf.rect(0, 0, pageWidth, 30, "F");
 
@@ -199,7 +217,6 @@ onAuthStateChanged(auth, async (user) => {
         docPdf.text(`Generated: ${generatedStr}`, pageWidth - margin, 13, { align: "right" });
         docPdf.text(`Total Entries: ${trustDonationsCache.length}`, pageWidth - margin, 21, { align: "right" });
 
-        // Summary Strip (3 cards)
         const gap = 4;
         const cardW = (pageWidth - margin * 2 - gap * 2) / 3;
         const cardY = 36;
@@ -245,7 +262,6 @@ onAuthStateChanged(auth, async (user) => {
           docPdf.text(c.value, x + 3.5, cardY + 12);
         });
 
-        // Table Rows
         const rows = trustDonationsCache.map((don, idx) => {
           const dateStr = don.createdAt?.toDate
             ? don.createdAt.toDate().toLocaleDateString("en-IN", {
@@ -506,16 +522,15 @@ onAuthStateChanged(auth, async (user) => {
     // Listen to Private Donations for THIS Trust Only
     const donQ = query(collection(db, "donations"), where("trustId", "==", user.uid));
     onSnapshot(donQ, (snap) => {
-      const container = document.getElementById("trustDonationsList");
-      container.innerHTML = "";
+      const pendingContainer = document.getElementById("trustPendingDonationsList");
+      const historyContainer = document.getElementById("trustHistoryDonationsList");
+      pendingContainer.innerHTML = "";
+      historyContainer.innerHTML = "";
       trustDonationsCache = [];
 
       let pendingCount = 0;
       let approvedCount = 0;
-
-      if (snap.empty) {
-        container.innerHTML = `<p class="text-sm text-slate-400 py-6 text-center">No donation pledges received yet.</p>`;
-      }
+      let rejectedCount = 0;
 
       snap.forEach((d) => {
         const donId = d.id;
@@ -523,15 +538,20 @@ onAuthStateChanged(auth, async (user) => {
         trustDonationsCache.push(don);
 
         const status = don.status || "pending";
-        if (status === "pending") pendingCount++;
-        if (status === "approved") approvedCount++;
+        if (status === "pending") {
+          pendingCount++;
+        } else if (status === "approved") {
+          approvedCount++;
+        } else if (status === "rejected") {
+          rejectedCount++;
+        }
 
         const card = document.createElement("div");
         card.className = `p-4 border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
           status === "approved"
             ? "bg-emerald-50/60 border-emerald-200"
             : status === "rejected"
-            ? "bg-slate-100 border-slate-200 opacity-60"
+            ? "bg-slate-100 border-slate-200 opacity-75"
             : "bg-amber-50/60 border-amber-200"
         }`;
 
@@ -566,76 +586,90 @@ onAuthStateChanged(auth, async (user) => {
           }
         `;
 
-        container.appendChild(card);
+        if (status === "pending") {
+          pendingContainer.appendChild(card);
 
-        const approveBtn = card.querySelector(".approve-btn");
-        if (approveBtn) {
-          approveBtn.onclick = async () => {
-            approveBtn.disabled = true;
-            try {
-              await runTransaction(db, async (tx) => {
-                const donRef = doc(db, "donations", donId);
-                const donSnap = await tx.get(donRef);
-                if (!donSnap.exists() || (donSnap.data().status || "pending") !== "pending") return;
+          const approveBtn = card.querySelector(".approve-btn");
+          if (approveBtn) {
+            approveBtn.onclick = async () => {
+              approveBtn.disabled = true;
+              try {
+                await runTransaction(db, async (tx) => {
+                  const donRef = doc(db, "donations", donId);
+                  const donSnap = await tx.get(donRef);
+                  if (!donSnap.exists() || (donSnap.data().status || "pending") !== "pending") return;
 
-                const latestDon = donSnap.data();
-                const reqRef = doc(db, "requirements", latestDon.requirementId);
-                const reqSnap = await tx.get(reqRef);
-                if (!reqSnap.exists()) return;
+                  const latestDon = donSnap.data();
+                  const reqRef = doc(db, "requirements", latestDon.requirementId);
+                  const reqSnap = await tx.get(reqRef);
+                  if (!reqSnap.exists()) return;
 
-                const reqData = reqSnap.data();
-                const needed = Number(reqData.quantityNeeded) || 0;
-                const currentFulfilled = Math.min(needed, Math.max(0, Number(reqData.quantityFulfilled) || 0));
-                const currentPledged = Math.max(0, Number(reqData.quantityPledged) || 0);
-                const remainingNeeded = Math.max(0, needed - currentFulfilled);
-                const qtyToApprove = Math.min(remainingNeeded, Number(latestDon.quantityDonated) || 0);
+                  const reqData = reqSnap.data();
+                  const needed = Number(reqData.quantityNeeded) || 0;
+                  const currentFulfilled = Math.min(needed, Math.max(0, Number(reqData.quantityFulfilled) || 0));
+                  const currentPledged = Math.max(0, Number(reqData.quantityPledged) || 0);
+                  const remainingNeeded = Math.max(0, needed - currentFulfilled);
+                  const qtyToApprove = Math.min(remainingNeeded, Number(latestDon.quantityDonated) || 0);
 
-                tx.update(donRef, {
-                  status: "approved",
-                  approvedAt: serverTimestamp()
-                });
-                tx.update(reqRef, {
-                  quantityFulfilled: Math.min(needed, currentFulfilled + qtyToApprove),
-                  quantityPledged: Math.max(0, currentPledged - (Number(latestDon.quantityDonated) || 0))
-                });
-              });
-            } catch (err) {
-              alert(err.message);
-              approveBtn.disabled = false;
-            }
-          };
-        }
-
-        const rejectBtn = card.querySelector(".reject-btn");
-        if (rejectBtn) {
-          rejectBtn.onclick = async () => {
-            rejectBtn.disabled = true;
-            try {
-              await runTransaction(db, async (tx) => {
-                const donRef = doc(db, "donations", donId);
-                const donSnap = await tx.get(donRef);
-                if (!donSnap.exists() || (donSnap.data().status || "pending") !== "pending") return;
-
-                const latestDon = donSnap.data();
-                const reqRef = doc(db, "requirements", latestDon.requirementId);
-                const reqSnap = await tx.get(reqRef);
-
-                tx.update(donRef, { status: "rejected" });
-                if (reqSnap.exists()) {
-                  const currentPledged = Math.max(0, Number(reqSnap.data().quantityPledged) || 0);
+                  tx.update(donRef, {
+                    status: "approved",
+                    approvedAt: serverTimestamp()
+                  });
                   tx.update(reqRef, {
+                    quantityFulfilled: Math.min(needed, currentFulfilled + qtyToApprove),
                     quantityPledged: Math.max(0, currentPledged - (Number(latestDon.quantityDonated) || 0))
                   });
-                }
-              });
-            } catch (err) {
-              alert(err.message);
-              rejectBtn.disabled = false;
-            }
-          };
+                });
+              } catch (err) {
+                alert(err.message);
+                approveBtn.disabled = false;
+              }
+            };
+          }
+
+          const rejectBtn = card.querySelector(".reject-btn");
+          if (rejectBtn) {
+            rejectBtn.onclick = async () => {
+              rejectBtn.disabled = true;
+              try {
+                await runTransaction(db, async (tx) => {
+                  const donRef = doc(db, "donations", donId);
+                  const donSnap = await tx.get(donRef);
+                  if (!donSnap.exists() || (donSnap.data().status || "pending") !== "pending") return;
+
+                  const latestDon = donSnap.data();
+                  const reqRef = doc(db, "requirements", latestDon.requirementId);
+                  const reqSnap = await tx.get(reqRef);
+
+                  tx.update(donRef, { status: "rejected" });
+                  if (reqSnap.exists()) {
+                    const currentPledged = Math.max(0, Number(reqSnap.data().quantityPledged) || 0);
+                    tx.update(reqRef, {
+                      quantityPledged: Math.max(0, currentPledged - (Number(latestDon.quantityDonated) || 0))
+                    });
+                  }
+                });
+              } catch (err) {
+                alert(err.message);
+                rejectBtn.disabled = false;
+              }
+            };
+          }
+        } else {
+          historyContainer.appendChild(card);
         }
       });
 
+      if (pendingCount === 0) {
+        pendingContainer.innerHTML = `<p class="text-sm text-slate-400 py-5 text-center">No pending pledges right now.</p>`;
+      }
+
+      historyCount = approvedCount + rejectedCount;
+      if (historyCount === 0) {
+        historyContainer.innerHTML = `<p class="text-sm text-slate-400 py-4 text-center">No approved or rejected records yet.</p>`;
+      }
+
+      updateTrustHistoryButtonText();
       document.getElementById("statPendingPledges").textContent = pendingCount;
       document.getElementById("statApprovedPledges").textContent = approvedCount;
     });
@@ -649,7 +683,26 @@ onAuthStateChanged(auth, async (user) => {
 
     let allDocs = [];
     const reqMap = new Map();
+    let donorHistoryCount = 0;
     const searchInput = document.getElementById("searchInput");
+    const toggleDonorHistoryBtn = document.getElementById("toggleDonorHistoryBtn");
+    const toggleDonorHistoryLabel = document.getElementById("toggleDonorHistoryLabel");
+    const donorHistorySection = document.getElementById("donorHistorySection");
+
+    const updateDonorHistoryButtonText = () => {
+      if (!toggleDonorHistoryLabel) return;
+      const isOpen = donorHistorySection && !donorHistorySection.classList.contains("hidden");
+      toggleDonorHistoryLabel.textContent = isOpen
+        ? `Hide Approved & Rejected (${donorHistoryCount})`
+        : `Approved & Rejected (${donorHistoryCount})`;
+    };
+
+    if (toggleDonorHistoryBtn && donorHistorySection) {
+      toggleDonorHistoryBtn.onclick = () => {
+        donorHistorySection.classList.toggle("hidden");
+        updateDonorHistoryButtonText();
+      };
+    }
 
     const renderRequirements = () => {
       const term = (searchInput?.value || "").toLowerCase();
@@ -777,22 +830,23 @@ onAuthStateChanged(auth, async (user) => {
 
     if (searchInput) searchInput.oninput = renderRequirements;
 
-    // Listen to Donor's Own Pledges (Edit & Delete/Cancel pending pledges)
+    // Listen to Donor's Own Pledges (Pending on main list; Approved/Rejected in toggleable history)
     const myDonQ = query(collection(db, "donations"), where("donorId", "==", user.uid));
     onSnapshot(myDonQ, (snap) => {
-      const container = document.getElementById("myPledgesList");
-      container.innerHTML = "";
+      const pendingContainer = document.getElementById("myPendingPledgesList");
+      const historyContainer = document.getElementById("myHistoryPledgesList");
+      pendingContainer.innerHTML = "";
+      historyContainer.innerHTML = "";
 
-      if (snap.empty) {
-        container.innerHTML = `<p class="text-sm text-slate-400">You have not made any pledges yet.</p>`;
-        return;
-      }
+      let pendingCount = 0;
+      let historyCountLocal = 0;
 
       snap.forEach((d) => {
         const donId = d.id;
         const don = d.data();
         const status = don.status || "pending";
         const isPending = status === "pending";
+
         const parentReq = reqMap.get(don.requirementId);
         const maxExtraForThisPledge = parentReq
           ? Math.max(
@@ -804,7 +858,14 @@ onAuthStateChanged(auth, async (user) => {
           : don.quantityDonated;
 
         const card = document.createElement("div");
-        card.className = "p-4 border border-slate-200 rounded-xl bg-slate-50/70 space-y-3";
+        card.className = `p-4 border rounded-xl space-y-3 ${
+          status === "approved"
+            ? "bg-emerald-50/50 border-emerald-200"
+            : status === "rejected"
+            ? "bg-slate-100/80 border-slate-200"
+            : "bg-slate-50/70 border-slate-200"
+        }`;
+
         card.innerHTML = `
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="space-y-1">
@@ -860,9 +921,14 @@ onAuthStateChanged(auth, async (user) => {
           }
         `;
 
-        container.appendChild(card);
+        if (!isPending) {
+          historyCountLocal++;
+          historyContainer.appendChild(card);
+          return;
+        }
 
-        if (!isPending) return;
+        pendingCount++;
+        pendingContainer.appendChild(card);
 
         const editPanel = card.querySelector(".edit-pledge-panel");
         card.querySelector(".edit-pledge-btn").onclick = () => {
@@ -881,7 +947,6 @@ onAuthStateChanged(auth, async (user) => {
             return alert(`Enter a quantity between 1 and ${maxExtraForThisPledge} and a valid phone number.`);
           }
 
-          const diff = newQty - don.quantityDonated;
           btn.disabled = true;
           try {
             await runTransaction(db, async (tx) => {
@@ -950,6 +1015,17 @@ onAuthStateChanged(auth, async (user) => {
           }
         };
       });
+
+      if (pendingCount === 0) {
+        pendingContainer.innerHTML = `<p class="text-sm text-slate-400">You have no pending pledges right now.</p>`;
+      }
+
+      donorHistoryCount = historyCountLocal;
+      if (donorHistoryCount === 0) {
+        historyContainer.innerHTML = `<p class="text-sm text-slate-400">No approved or rejected pledges yet.</p>`;
+      }
+
+      updateDonorHistoryButtonText();
     });
   }
 });
