@@ -25,30 +25,47 @@
       </div>
 
       <!-- Profile Summary: Clickable Standard-Size Logo Right Next to Name -->
-      <div class="flex items-center gap-3.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
-        <button type="button" id="drawerLogoTrigger" title="Click to change logo"
-          class="relative group w-12 h-12 rounded-xl overflow-hidden border border-slate-200 bg-white flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-          <img id="drawerAvatarImg" src="" alt="Trust Logo"
-            class="hidden w-12 h-12 object-cover" />
-          <div id="drawerAvatarFallback"
-            class="w-12 h-12 bg-emerald-100 text-emerald-700 flex items-center justify-center">
-            <i data-lucide="image-plus" class="w-5 h-5"></i>
-          </div>
-          <span class="hidden group-hover:flex absolute inset-0 bg-slate-900/55 text-white text-[10px] font-bold items-center justify-center">
-            Edit
-          </span>
-        </button>
-        <input type="file" id="drawerLogoInput" accept="image/*" class="hidden" />
-
-        <div class="min-w-0 flex-1">
-          <p id="drawerUserName" class="font-bold text-slate-900 truncate">—</p>
-          <p id="drawerUserEmail" class="text-xs text-slate-500 truncate">—</p>
-          <div class="flex items-center gap-2 mt-1">
-            <span id="drawerUserRole"
-              class="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-              TRUST
+      <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+        <div class="flex items-center gap-3.5">
+          <button type="button" id="drawerLogoTrigger" title="Click to manage logo"
+            class="relative group w-12 h-12 rounded-xl overflow-hidden border border-slate-200 bg-white flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <img id="drawerAvatarImg" src="" alt="Trust Logo"
+              class="hidden w-12 h-12 object-cover" />
+            <div id="drawerAvatarFallback"
+              class="w-12 h-12 bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <i data-lucide="image-plus" class="w-5 h-5"></i>
+            </div>
+            <span class="hidden group-hover:flex absolute inset-0 bg-slate-900/55 text-white text-[10px] font-bold items-center justify-center">
+              Logo
             </span>
-            <span id="drawerLogoMsg" class="text-[11px] text-slate-400 truncate">Click logo to update</span>
+          </button>
+          <input type="file" id="drawerLogoInput" accept="image/*" class="hidden" />
+
+          <div class="min-w-0 flex-1">
+            <p id="drawerUserName" class="font-bold text-slate-900 truncate">—</p>
+            <p id="drawerUserEmail" class="text-xs text-slate-500 truncate">—</p>
+            <div class="flex items-center gap-2 mt-1">
+              <span id="drawerUserRole"
+                class="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                TRUST
+              </span>
+              <span id="drawerLogoMsg" class="text-[11px] text-slate-400 truncate">Click logo</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Update Image / Remove Image Choice Box -->
+        <div id="logoChoicePanel" class="hidden pt-2.5 border-t border-slate-200/80 space-y-2">
+          <p class="text-[11px] font-bold text-slate-700">Trust Logo Option</p>
+          <div class="flex items-center gap-2">
+            <button type="button" id="chooseUpdateLogoBtn"
+              class="flex-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white py-1.5 px-2.5 rounded-lg transition">
+              Update Image
+            </button>
+            <button type="button" id="chooseRemoveLogoBtn"
+              class="flex-1 text-xs font-bold bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 py-1.5 px-2.5 rounded-lg transition">
+              Remove Image
+            </button>
           </div>
         </div>
       </div>
